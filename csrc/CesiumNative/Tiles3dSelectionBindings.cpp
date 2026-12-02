@@ -41,6 +41,8 @@
 #include <Cesium3DTilesSelection/TilesetViewGroup.h>
 #include <Cesium3DTilesSelection/ViewState.h>
 #include <Cesium3DTilesSelection/ViewUpdateResult.h>
+#include <CesiumGeometry/OrientedBoundingBox.h>
+#include <CesiumGeospatial/Ellipsoid.h>
 #include <CesiumGltf/ImageAsset.h>
 #include <CesiumRasterOverlays/RasterOverlay.h>
 #include <CesiumRasterOverlays/RasterOverlayTile.h>
@@ -49,13 +51,22 @@
 #include <CesiumUtility/IntrusivePointer.h>
 #include <CesiumUtility/Result.h>
 
+#include <glm/geometric.hpp>
+#include <glm/mat3x3.hpp>
 #include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
+#include <glm/vec4.hpp>
 #include <pybind11/functional.h>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
+
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <utility>
+#include <vector>
 
 // MSVC: TileChildrenResult holds std::vector<Tile>; Tile is move-only, but
 // std::is_copy_constructible<TileChildrenResult> is still true, so pybind11
@@ -509,6 +520,114 @@ public:
     }
   }
 };
+
+/// An ITileExcluder for oriented boxes that never calls Python.
+///
+/// A Python subclass of ITileExcluder goes through PyITileExcluder above:
+/// update_view_group releases the GIL and every shouldExclude takes it back,
+/// once per tile visited, then reads the tile's bounding volume through four
+/// Python objects. Measured from Blender on Google Photorealistic 3D Tiles
+/// (about 3,600 tiles visited per selection): 46 to 74 ms per
+/// update_view_group with one box, against 4 ms without an excluder.
+///
+/// Each box is the 3x4 matrix (three rows of four) that takes ECEF to the
+/// box's own [-1, 1] cube. A tile is tested by its oriented bounding box, on
+/// the box's three axes only: "outside" may read "can't tell" near a corner,
+/// which keeps the tile.
+class BoxTileExcluder final : public Cesium3DTilesSelection::ITileExcluder {
+public:
+  using Box = std::array<glm::dvec4, 3>;
+
+  /// @param inside Exclude tiles entirely inside a box (true), or entirely
+  /// outside (false).
+  /// @param all The tile must be so for every box (true), or for one (false).
+  BoxTileExcluder(
+      std::vector<Box> boxes,
+      bool inside,
+      bool all,
+      const CesiumGeospatial::Ellipsoid& ellipsoid)
+      : _boxes(std::move(boxes)),
+        _inside(inside),
+        _all(all),
+        _ellipsoid(ellipsoid) {}
+
+  bool shouldExclude(
+      const Cesium3DTilesSelection::Tile& tile) const noexcept override {
+    if (_boxes.empty()) {
+      return false;
+    }
+    const CesiumGeometry::OrientedBoundingBox obb =
+        Cesium3DTilesSelection::getOrientedBoundingBoxFromBoundingVolume(
+            tile.getBoundingVolume(),
+            _ellipsoid);
+    const glm::dvec3& center = obb.getCenter();
+    const glm::dmat3& halfAxes = obb.getHalfAxes();
+    const int wanted = _inside ? 1 : -1;
+    for (const Box& box : _boxes) {
+      const bool hit = classify(box, center, halfAxes) == wanted;
+      if (hit != _all) {
+        return hit; // any: the first hit excludes; all: the first miss keeps
+      }
+    }
+    return _all;
+  }
+
+  size_t size() const noexcept { return _boxes.size(); }
+  bool inside() const noexcept { return _inside; }
+  bool all() const noexcept { return _all; }
+
+private:
+  /// 1: the oriented box is entirely inside ``box``; -1: entirely outside;
+  /// 0: can't tell.
+  static int classify(
+      const Box& box,
+      const glm::dvec3& center,
+      const glm::dmat3& halfAxes) noexcept {
+    bool isInside = true;
+    for (const glm::dvec4& row : box) {
+      const glm::dvec3 axis(row);
+      const double distance = std::abs(glm::dot(axis, center) + row.w);
+      const double extent = std::abs(glm::dot(axis, halfAxes[0])) +
+                            std::abs(glm::dot(axis, halfAxes[1])) +
+                            std::abs(glm::dot(axis, halfAxes[2]));
+      if (distance - extent >= 1.0) {
+        return -1;
+      }
+      isInside = isInside && (distance + extent <= 1.0);
+    }
+    return isInside ? 1 : 0;
+  }
+
+  std::vector<Box> _boxes;
+  bool _inside;
+  bool _all;
+  CesiumGeospatial::Ellipsoid _ellipsoid;
+};
+
+/// (N, 3, 4) or (3, 4) doubles, row-major, to the boxes of a BoxTileExcluder.
+std::vector<BoxTileExcluder::Box> toExcluderBoxes(
+    const py::array_t<double, py::array::c_style | py::array::forcecast>&
+        boxes) {
+  std::vector<BoxTileExcluder::Box> out;
+  const bool single = boxes.ndim() == 2;
+  if (!(single || boxes.ndim() == 3) ||
+      boxes.shape(boxes.ndim() - 2) != 3 ||
+      boxes.shape(boxes.ndim() - 1) != 4) {
+    throw py::value_error("Expected boxes of shape (N, 3, 4) or (3, 4).");
+  }
+  const py::ssize_t count = single ? 1 : boxes.shape(0);
+  const double* data = boxes.data();
+  out.reserve(static_cast<size_t>(count));
+  for (py::ssize_t i = 0; i < count; ++i) {
+    BoxTileExcluder::Box box;
+    for (int row = 0; row < 3; ++row) {
+      const double* r = data + (i * 3 + row) * 4;
+      box[static_cast<size_t>(row)] = glm::dvec4(r[0], r[1], r[2], r[3]);
+    }
+    out.push_back(box);
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------------------
 // Trampoline for GltfModifier – allows Python subclasses to override apply().
@@ -1322,6 +1441,39 @@ void initTiles3dSelectionBindings(py::module& m) {
               }),
           py::arg("overlay"),
           "Create a tile excluder using a RasterizedPolygonsOverlay.");
+
+  py::class_<
+      BoxTileExcluder,
+      Cesium3DTilesSelection::ITileExcluder,
+      std::shared_ptr<BoxTileExcluder>>(m, "BoxTileExcluder")
+      .def(
+          py::init(
+              [](const py::array_t<
+                     double,
+                     py::array::c_style | py::array::forcecast>& boxes,
+                 bool inside,
+                 bool all,
+                 const CesiumGeospatial::Ellipsoid& ellipsoid) {
+                return std::make_shared<BoxTileExcluder>(
+                    toExcluderBoxes(boxes),
+                    inside,
+                    all,
+                    ellipsoid);
+              }),
+          py::arg("boxes"),
+          py::arg("inside") = true,
+          py::arg("all") = false,
+          py::arg("ellipsoid") = CesiumGeospatial::Ellipsoid::WGS84,
+          "Exclude the tiles whose oriented bounding box is entirely inside\n"
+          "(``inside=True``) or entirely outside (``inside=False``) one of\n"
+          "the boxes, or every one of them (``all=True``).\n\n"
+          "``boxes``: shape (N, 3, 4) or (3, 4), each the three rows of the\n"
+          "matrix that takes ECEF to the box's own [-1, 1] cube. Tested in\n"
+          "C++: unlike a Python subclass of ITileExcluder, it takes no GIL\n"
+          "during update_view_group.")
+      .def("__len__", &BoxTileExcluder::size)
+      .def_property_readonly("inside", &BoxTileExcluder::inside)
+      .def_property_readonly("all", &BoxTileExcluder::all);
 
   py::class_<
       Cesium3DTilesSelection::TilesetContentLoaderFactory,

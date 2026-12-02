@@ -165,6 +165,25 @@ class RasterizedPolygonsTileExcluder(ITileExcluder):
     @property
     def overlay(self) -> RasterizedPolygonsOverlay: ...
 
+class BoxTileExcluder(ITileExcluder):
+    """Excludes tiles entirely inside (or outside) oriented boxes, in C++.
+
+    ``boxes``: shape (N, 3, 4) or (3, 4), the three rows of the matrix that
+    takes ECEF to each box's own [-1, 1] cube.
+    """
+    def __init__(
+        self,
+        boxes: npt.ArrayLike,
+        inside: bool = True,
+        all: bool = False,
+        ellipsoid: Ellipsoid = ...,
+    ) -> None: ...
+    def __len__(self) -> int: ...
+    @property
+    def inside(self) -> bool: ...
+    @property
+    def all(self) -> bool: ...
+
 class TilesetContentLoaderFactory:
     def __init__(self) -> None: ...
     def create_loader(
