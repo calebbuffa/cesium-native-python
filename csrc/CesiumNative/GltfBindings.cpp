@@ -789,6 +789,15 @@ void initGltfBindings(py::module& m) {
               return py::none();
             return py::cast(*ext, py::return_value_policy::copy);
           })
+      .def_property_readonly(
+          "ext_instance_features",
+          [](CesiumGltf::Node& self) -> py::object {
+            auto* ext =
+                self.getExtension<CesiumGltf::ExtensionExtInstanceFeatures>();
+            if (!ext)
+              return py::none();
+            return py::cast(*ext, py::return_value_policy::copy);
+          })
       .def("__repr__", [](const CesiumGltf::Node& self) {
         return "Node(name='" + self.name +
                "', children=" + std::to_string(self.children.size()) +
