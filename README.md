@@ -1,4 +1,4 @@
-# cesium-python
+# cesium-native-python
 
 Python bindings for [Cesium Native](https://github.com/CesiumGS/cesium-native), the C++ SDK for 3D geospatial. This lets you load and process 3D Tiles, work with geospatial math, and stream terrain and imagery data from Python without having write C++.
 
@@ -39,7 +39,7 @@ On Windows the build system uses the Visual Studio x64 generator automatically.
 
 ```bash
 git clone --recurse-submodules https://github.com/calebbuffa/cesium-native-python.git
-cd cesium-python
+cd cesium-native-python
 pip install .
 ```
 

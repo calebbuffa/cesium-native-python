@@ -3,7 +3,7 @@ requires = ["scikit-build-core", "pybind11>=2.12,<3", "pathspec>=0.11.2"]
 build-backend = "scikit_build_core.build"
 
 [project]
-name = "cesium-python"
+name = "cesium-native-python"
 version = "0.1.0"
 description = "Python bindings for the Cesium Native C++ SDK"
 readme = "README.md"

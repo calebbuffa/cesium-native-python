@@ -1,4 +1,4 @@
-# Third-party dependency bootstrapping for cesium-python.
+# Third-party dependency bootstrapping for cesium-native-python.
 
 # Development.Module (not Development): manylinux images ship no libpython and
 # an extension module must not link one anyway.
