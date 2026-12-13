@@ -2699,7 +2699,7 @@ void initGltfBindings(py::module& m) {
         if (!acc)
           throw py::value_error("invalid accessor index");
         py::object view =
-            py::module_::import("cesium.gltf").attr("AccessorView")(
+            py::module_::import("cesium_native.gltf").attr("AccessorView")(
                 py::cast(model, py::return_value_policy::reference),
                 accessorIndex);
         auto np = py::module_::import("numpy");

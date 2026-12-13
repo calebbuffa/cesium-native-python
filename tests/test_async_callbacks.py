@@ -8,7 +8,7 @@ intermittently; the counter below makes every drop observable instead."""
 import gc
 import weakref
 
-from cesium.async_ import AsyncSystem, NativeTaskProcessor
+from cesium_native.async_ import AsyncSystem, NativeTaskProcessor
 
 
 def _system():

@@ -4,8 +4,8 @@ import os
 import sys
 
 import pytest
-from cesium.async_ import CachingAssetAccessor, SqliteCache
-from cesium.curl import CurlAssetAccessor, CurlAssetAccessorOptions
+from cesium_native.async_ import CachingAssetAccessor, SqliteCache
+from cesium_native.curl import CurlAssetAccessor, CurlAssetAccessorOptions
 
 
 def test_caching_accessor_accepts_an_existing_cache(tmp_path):

@@ -4,7 +4,7 @@ import json
 import struct
 
 import numpy as np
-from cesium.gltf.reader import GltfReader
+from cesium_native.gltf.reader import GltfReader
 
 
 def instanced_glb(features):

@@ -102,8 +102,8 @@ public:
 // through the Python trampoline just to release the GIL again is wasteful.
 //
 // Use this from Python:
-//   proc = cesium.async_.NativeTaskProcessor()    # or (num_threads=8)
-//   async_system = cesium.async_.AsyncSystem(proc)
+//   proc = cesium_native.async_.NativeTaskProcessor()    # or (num_threads=8)
+//   async_system = cesium_native.async_.AsyncSystem(proc)
 class NativeTaskProcessor final : public CesiumAsync::ITaskProcessor {
 public:
   explicit NativeTaskProcessor(int numThreads = 0) : _shutdown(false) {
@@ -646,9 +646,9 @@ void initAsyncBindings(py::module& m) {
       "eliminates all GIL acquisition/release overhead from the task\n"
       "scheduling hot path, enabling full parallel tile loading.\n\n"
       "Example::\n\n"
-      "    proc = cesium.async_.NativeTaskProcessor()  # auto thread count\n"
-      "    proc = cesium.async_.NativeTaskProcessor(num_threads=8)\n"
-      "    async_system = cesium.async_.AsyncSystem(proc)\n")
+      "    proc = cesium_native.async_.NativeTaskProcessor()  # auto thread count\n"
+      "    proc = cesium_native.async_.NativeTaskProcessor(num_threads=8)\n"
+      "    async_system = cesium_native.async_.AsyncSystem(proc)\n")
       .def(
           py::init<int>(),
           py::arg("num_threads") = 0,

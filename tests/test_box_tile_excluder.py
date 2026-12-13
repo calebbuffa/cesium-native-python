@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from cesium.tiles.selection import BoxTileExcluder, ITileExcluder, TilesetOptions
+from cesium_native.tiles.selection import BoxTileExcluder, ITileExcluder, TilesetOptions
 
 # ECEF to the [-1, 1] cube of an axis-aligned box of half sizes (2, 3, 4) centred on (10, 0, 0)
 BOX = np.array([[0.5, 0, 0, -5.0], [0, 1 / 3, 0, 0], [0, 0, 0.25, 0]])

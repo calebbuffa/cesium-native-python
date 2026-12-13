@@ -10,7 +10,7 @@ PYBIND11_MODULE(_native, m) {
   m.doc() = "Compiled C++ bindings for cesium-native";
 
   // Without this every tile is "unknown content" until the caller remembers
-  // to call cesium.tiles.content.register_all_tile_content_types(); do it
+  // to call cesium_native.tiles.content.register_all_tile_content_types(); do it
   // once here (the call is idempotent, calling it again is harmless).
   Cesium3DTilesContent::registerAllTileContentTypes();
 
@@ -43,32 +43,32 @@ PYBIND11_MODULE(_native, m) {
   auto clientIon = client.def_submodule("ion", "CesiumIonClient");
   auto clientItwin = client.def_submodule("itwin", "CesiumITwinClient");
 
-  // Register submodules in sys.modules so `from cesium.X import Y` works.
+  // Register submodules in sys.modules so `from cesium_native.X import Y` works.
   auto modules = py::module_::import("sys").attr("modules");
-  modules["cesium.async_"] = async_;
-  modules["cesium.tiles"] = tiles;
-  modules["cesium.tiles.content"] = tilesContent;
-  modules["cesium.tiles.reader"] = tilesReader;
-  modules["cesium.tiles.selection"] = tilesSelection;
-  modules["cesium.tiles.writer"] = tilesWriter;
-  modules["cesium.curl"] = curl;
-  modules["cesium.geometry"] = geometry;
-  modules["cesium.geospatial"] = geospatial;
-  modules["cesium.gltf"] = gltf;
-  modules["cesium.gltf.content"] = gltfContent;
-  modules["cesium.gltf.reader"] = gltfReader;
-  modules["cesium.gltf.writer"] = gltfWriter;
-  modules["cesium.json"] = json;
-  modules["cesium.json.reader"] = jsonReader;
-  modules["cesium.json.writer"] = jsonWriter;
-  modules["cesium.quantized_mesh_terrain"] = quantizedMeshTerrain;
-  modules["cesium.raster_overlays"] = rasterOverlays;
-  modules["cesium.utility"] = utility;
-  modules["cesium.vector_data"] = vectorData;
-  modules["cesium.client"] = client;
-  modules["cesium.client.common"] = clientCommon;
-  modules["cesium.client.ion"] = clientIon;
-  modules["cesium.client.itwin"] = clientItwin;
+  modules["cesium_native.async_"] = async_;
+  modules["cesium_native.tiles"] = tiles;
+  modules["cesium_native.tiles.content"] = tilesContent;
+  modules["cesium_native.tiles.reader"] = tilesReader;
+  modules["cesium_native.tiles.selection"] = tilesSelection;
+  modules["cesium_native.tiles.writer"] = tilesWriter;
+  modules["cesium_native.curl"] = curl;
+  modules["cesium_native.geometry"] = geometry;
+  modules["cesium_native.geospatial"] = geospatial;
+  modules["cesium_native.gltf"] = gltf;
+  modules["cesium_native.gltf.content"] = gltfContent;
+  modules["cesium_native.gltf.reader"] = gltfReader;
+  modules["cesium_native.gltf.writer"] = gltfWriter;
+  modules["cesium_native.json"] = json;
+  modules["cesium_native.json.reader"] = jsonReader;
+  modules["cesium_native.json.writer"] = jsonWriter;
+  modules["cesium_native.quantized_mesh_terrain"] = quantizedMeshTerrain;
+  modules["cesium_native.raster_overlays"] = rasterOverlays;
+  modules["cesium_native.utility"] = utility;
+  modules["cesium_native.vector_data"] = vectorData;
+  modules["cesium_native.client"] = client;
+  modules["cesium_native.client.common"] = clientCommon;
+  modules["cesium_native.client.ion"] = clientIon;
+  modules["cesium_native.client.itwin"] = clientItwin;
 
   // utility must come before gltf so ExtensibleObject is registered first.
   initUtilityBindings(utility);

@@ -88,7 +88,7 @@ jobs:
             CMAKE_BUILD_PARALLEL_LEVEL=4 VCPKG_MAX_CONCURRENCY=4
           # the extension links everything statically: no wheel repair needed
           CIBW_REPAIR_WHEEL_COMMAND_WINDOWS: ""
-          CIBW_TEST_COMMAND: python -c "import cesium; from cesium.tiles import content; content.register_all_tile_content_types(); print('cesium ok')"
+          CIBW_TEST_COMMAND: python -c "import cesium_native; from cesium_native.tiles import content; content.register_all_tile_content_types(); print('cesium ok')"
 
       - name: Save vcpkg tree
         if: always()

@@ -8,10 +8,10 @@ import struct
 
 import numpy as np
 import pytest
-from cesium.gltf import AccessorView, Buffer, ImageAsset, accessor_to_numpy
-from cesium.gltf.reader import GltfReader
-from cesium.gltf.writer import GltfWriter
-from cesium.tiles import content
+from cesium_native.gltf import AccessorView, Buffer, ImageAsset, accessor_to_numpy
+from cesium_native.gltf.reader import GltfReader
+from cesium_native.gltf.writer import GltfWriter
+from cesium_native.tiles import content
 
 
 def tiny_glb():
