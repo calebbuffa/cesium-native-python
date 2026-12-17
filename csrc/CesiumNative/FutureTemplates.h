@@ -1,5 +1,7 @@
 #pragma once
 
+#include "GilSafeCallable.h"
+
 #include <pybind11/functional.h>
 #include <pybind11/pybind11.h>
 
@@ -43,7 +45,7 @@ auto bindFutureVoid(py::class_<FutureT>& cls) -> py::class_<FutureT>& {
           "then_in_worker_thread",
           [](FutureT& self, py::function callback) {
             return std::move(self).thenInWorkerThread(
-                [cb = std::move(callback)]() {
+                [cb = GilSafeCallable(std::move(callback))]() {
                   py::gil_scoped_acquire gil;
                   cb();
                 });
@@ -53,7 +55,7 @@ auto bindFutureVoid(py::class_<FutureT>& cls) -> py::class_<FutureT>& {
           "then_in_main_thread",
           [](FutureT& self, py::function callback) {
             return std::move(self).thenInMainThread(
-                [cb = std::move(callback)]() {
+                [cb = GilSafeCallable(std::move(callback))]() {
                   py::gil_scoped_acquire gil;
                   cb();
                 });
@@ -95,7 +97,8 @@ auto bindFutureVoid(py::class_<FutureT>& cls) -> py::class_<FutureT>& {
           "catch_in_main_thread",
           [](FutureT& self, py::function callback) {
             return std::move(self).catchInMainThread(
-                [cb = std::move(callback)](const std::exception& e) {
+                [cb = GilSafeCallable(std::move(callback))](
+                    const std::exception& e) {
                   py::gil_scoped_acquire gil;
                   cb(py::str(e.what()));
                 });
@@ -126,7 +129,7 @@ auto bindFuture(
           "then_in_worker_thread",
           [](FutureT& self, py::function callback) {
             return std::move(self).thenInWorkerThread(
-                [cb = std::move(callback)](auto value) {
+                [cb = GilSafeCallable(std::move(callback))](auto value) {
                   py::gil_scoped_acquire gil;
                   cb(std::move(value));
                 });
@@ -136,7 +139,7 @@ auto bindFuture(
           "then_in_main_thread",
           [](FutureT& self, py::function callback) {
             return std::move(self).thenInMainThread(
-                [cb = std::move(callback)](auto value) {
+                [cb = GilSafeCallable(std::move(callback))](auto value) {
                   py::gil_scoped_acquire gil;
                   cb(std::move(value));
                 });
@@ -180,7 +183,7 @@ auto bindFuture(
             using ValueType =
                 std::decay_t<decltype(std::declval<FutureT&>().wait())>;
             return std::move(self).catchInMainThread(
-                [cb = std::move(callback)](
+                [cb = GilSafeCallable(std::move(callback))](
                     const std::exception& e) -> ValueType {
                   py::gil_scoped_acquire gil;
                   return cb(py::str(e.what())).template cast<ValueType>();
@@ -208,19 +211,21 @@ auto bindSharedFutureVoid(py::class_<SFutureT>& cls) -> py::class_<SFutureT>& {
       .def(
           "then_in_worker_thread",
           [](SFutureT& self, py::function callback) {
-            return self.thenInWorkerThread([cb = std::move(callback)]() {
-              py::gil_scoped_acquire gil;
-              cb();
-            });
+            return self.thenInWorkerThread(
+                [cb = GilSafeCallable(std::move(callback))]() {
+                  py::gil_scoped_acquire gil;
+                  cb();
+                });
           },
           py::arg("callback"))
       .def(
           "then_in_main_thread",
           [](SFutureT& self, py::function callback) {
-            return self.thenInMainThread([cb = std::move(callback)]() {
-              py::gil_scoped_acquire gil;
-              cb();
-            });
+            return self.thenInMainThread(
+                [cb = GilSafeCallable(std::move(callback))]() {
+                  py::gil_scoped_acquire gil;
+                  cb();
+                });
           },
           py::arg("callback"))
       .def(
@@ -257,7 +262,8 @@ auto bindSharedFutureVoid(py::class_<SFutureT>& cls) -> py::class_<SFutureT>& {
           "catch_in_main_thread",
           [](SFutureT& self, py::function callback) {
             return self.catchInMainThread(
-                [cb = std::move(callback)](const std::exception& e) {
+                [cb = GilSafeCallable(std::move(callback))](
+                    const std::exception& e) {
                   py::gil_scoped_acquire gil;
                   cb(py::str(e.what()));
                 });
@@ -286,7 +292,7 @@ auto bindSharedFuture(
           "then_in_worker_thread",
           [](SFutureT& self, py::function callback) {
             return self.thenInWorkerThread(
-                [cb = std::move(callback)](auto value) {
+                [cb = GilSafeCallable(std::move(callback))](auto value) {
                   py::gil_scoped_acquire gil;
                   cb(std::move(value));
                 });
@@ -296,7 +302,7 @@ auto bindSharedFuture(
           "then_in_main_thread",
           [](SFutureT& self, py::function callback) {
             return self.thenInMainThread(
-                [cb = std::move(callback)](auto value) {
+                [cb = GilSafeCallable(std::move(callback))](auto value) {
                   py::gil_scoped_acquire gil;
                   cb(std::move(value));
                 });
@@ -339,7 +345,7 @@ auto bindSharedFuture(
             using ValueType =
                 std::decay_t<decltype(std::declval<SFutureT&>().wait())>;
             return self.catchInMainThread(
-                [cb = std::move(callback)](
+                [cb = GilSafeCallable(std::move(callback))](
                     const std::exception& e) -> ValueType {
                   py::gil_scoped_acquire gil;
                   return cb(py::str(e.what())).template cast<ValueType>();

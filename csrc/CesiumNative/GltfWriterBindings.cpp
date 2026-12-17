@@ -74,7 +74,7 @@ void initGltfWriterBindings(py::module& m) {
                   "write_glb: the model has " +
                   std::to_string(model.buffers.size()) +
                   " buffers but a GLB holds one BIN chunk; call "
-                  "cesium.gltf.content.GltfUtilities.collapse_to_single_buffer("
+                  "cesium_native.gltf.content.GltfUtilities.collapse_to_single_buffer("
                   "model) first");
             }
             std::vector<std::byte> data =
