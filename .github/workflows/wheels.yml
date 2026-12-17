@@ -44,7 +44,7 @@ jobs:
 
       # restore / save split so the vcpkg tree is kept even when the wheel step
       # fails: the ports that did build are not rebuilt on the next run. The
-      # key ends with the run id, so every run saves its own (possibly more
+      # key ends with the run id and attempt, so every run saves its own (possibly more
       # complete) tree and the next run restores the newest one by prefix.
       - name: Restore vcpkg tree
         id: vcpkg-cache
@@ -57,7 +57,7 @@ jobs:
             !~/.ezvcpkg/*/buildtrees
             !~/.ezvcpkg/*/downloads
             !~/.ezvcpkg/*/packages
-          key: ezvcpkg-v2-${{ runner.os }}-${{ hashFiles('extern/cesium-native/vcpkg.json', 'extern/cesium-native/cmake/ezvcpkg/**') }}-${{ github.run_id }}
+          key: ezvcpkg-v2-${{ runner.os }}-${{ hashFiles('extern/cesium-native/vcpkg.json', 'extern/cesium-native/cmake/ezvcpkg/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             ezvcpkg-v2-${{ runner.os }}-${{ hashFiles('extern/cesium-native/vcpkg.json', 'extern/cesium-native/cmake/ezvcpkg/**') }}-
             ezvcpkg-v2-${{ runner.os }}-
@@ -137,45 +137,51 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag || github.ref_name }}
-          EXPECTED: ${{ inputs.os || '["ubuntu-24.04", "windows-2022", "macos-15"]' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -eu
           mkdir -p dist
-          built=""
           for d in art/wheels-*/; do
             [ -d "$d" ] || continue
             cp "$d"*.whl dist/
-            built="$built ${d#art/wheels-}"
           done
-          # one runner name per line, both lists sorted the same way for comm
-          for b in $built; do echo "${b%/}"; done | sort > built.txt
-          echo "$EXPECTED" | jq -r '.[]' | tr -d '\r' | sort > expected.txt
-          built=$(cat built.txt)
-          pending=$(comm -23 expected.txt built.txt)
-          n=$(ls dist/*.whl 2>/dev/null | wc -l)
-          [ "$n" -gt 0 ] || { echo "no runner produced a wheel, nothing to release"; exit 1; }
-
-          {
-            echo "cesium-native-python wheels (CPython 3.11-3.13; Linux x86_64, Windows x64, macOS arm64),"
-            echo "built from $GITHUB_SHA by [this run]($RUN_URL)."
-            echo
-            if [ -z "$pending" ]; then
-              echo "All $n wheels attached ($(echo $built | tr ' ' ',' | sed 's/,/, /g'))."
-            else
-              echo "**Incomplete:** $n wheels attached so far ($(echo $built | sed 's/ /, /g'))."
-              echo "Still missing: $(echo $pending | sed 's/ /, /g'). Re-run the failed jobs of the run above;"
-              echo "this release is updated, and leaves pre-release, when they land."
-            fi
-          } > notes.md
+          [ -n "$(ls dist/*.whl 2>/dev/null)" ] || { echo "no runner produced a wheel, nothing to release"; exit 1; }
 
           # the tag is created at the commit that was built, not at the default branch
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" \
-              --prerelease --notes-file notes.md || \
+              --prerelease --notes "Wheels are being attached." || \
             gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null   # created concurrently
+          # back to a pre-release while files change: an upload that fails
+          # half-way must not leave a mixed set marked as the latest release
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease
           # wheels with the same file name are replaced, the other runners' wheels stay
           gh release upload "$TAG" dist/*.whl --repo "$GITHUB_REPOSITORY" --clobber
+
+          # complete = all three platforms are on the release, whichever runners
+          # this run was asked for (a manual run can be for one runner only)
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' \
+            | tr -d '\r' | grep '\.whl$' > assets.txt
+          n=$(wc -l < assets.txt | tr -d ' ')
+          built=""
+          pending=""
+          for p in linux:manylinux windows:win_amd64 macos:macosx; do
+            if grep -q "${p#*:}" assets.txt; then built="$built ${p%%:*}"; else pending="$pending ${p%%:*}"; fi
+          done
+
+          {
+            echo "cesium-native-python wheels (CPython 3.11-3.13; Linux x86_64, Windows x64, macOS arm64),"
+            echo "last updated from $GITHUB_SHA by [this run]($RUN_URL)."
+            echo
+            if [ -z "$pending" ]; then
+              echo "All $n wheels attached ($(echo $built | sed 's/ /, /g'))."
+            else
+              echo "**Incomplete:** $n wheels attached so far ($(echo $built | sed 's/ /, /g'))."
+              echo "Still missing: $(echo $pending | sed 's/ /, /g'). Re-run the failed jobs of the run above, or run the workflow for them;"
+              echo "this release is updated, and leaves pre-release, when they land."
+            fi
+          } > notes.md
+
           if [ -z "$pending" ]; then
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md --prerelease=false --latest
           else

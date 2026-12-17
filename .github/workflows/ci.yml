@@ -39,7 +39,7 @@ jobs:
             !~/.ezvcpkg/*/buildtrees
             !~/.ezvcpkg/*/downloads
             !~/.ezvcpkg/*/packages
-          key: ezvcpkg-v2-${{ runner.os }}-${{ hashFiles('extern/cesium-native/vcpkg.json', 'extern/cesium-native/cmake/ezvcpkg/**') }}-${{ github.run_id }}
+          key: ezvcpkg-v2-${{ runner.os }}-${{ hashFiles('extern/cesium-native/vcpkg.json', 'extern/cesium-native/cmake/ezvcpkg/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             ezvcpkg-v2-${{ runner.os }}-${{ hashFiles('extern/cesium-native/vcpkg.json', 'extern/cesium-native/cmake/ezvcpkg/**') }}-
             ezvcpkg-v2-${{ runner.os }}-

@@ -67,3 +67,51 @@ def test_callback_object_is_freed_after_completion():
     del future
     gc.collect()
     assert ref() is None
+
+
+def test_continuation_callbacks_run_and_are_released():
+    """then_* / catch_* on Future and SharedFuture own their callable the same
+    way: the last reference goes with the continuation."""
+    asys = _system()
+    hits = []
+
+    class Callback:
+        def __init__(self, i):
+            self.i = i
+
+        def __call__(self, *args):
+            hits.append(self.i)
+
+    refs, futures = [], []
+    for i in range(500):
+        then_worker, then_main, shared, unused = (Callback(i) for _ in range(4))
+        refs += [weakref.ref(c) for c in (then_worker, then_main, shared, unused)]
+        futures.append(
+            asys.run_in_worker_thread(lambda: None).then_in_worker_thread(then_worker))
+        futures.append(
+            asys.run_in_worker_thread(lambda: None).then_in_main_thread(then_main))
+        futures.append(
+            asys.run_in_worker_thread(lambda: None).share().then_in_worker_thread(shared))
+        # nothing is rejected: the callable is dropped without being called
+        futures.append(
+            asys.run_in_worker_thread(lambda: None).catch_in_main_thread(unused))
+    del then_worker, then_main, shared, unused
+    for f in futures:
+        f.wait_in_main_thread()
+    futures.clear()
+    del f
+    asys.dispatch_main_thread_tasks()
+    gc.collect()
+    assert sorted(hits) == sorted(list(range(500)) * 3)
+    assert not [r for r in refs if r() is not None]
+
+
+def test_catch_in_main_thread_receives_the_message():
+    asys = _system()
+    seen = []
+
+    def fail():
+        raise ValueError("boom")
+
+    asys.run_in_worker_thread(fail).catch_in_main_thread(seen.append).wait_in_main_thread()
+    assert len(seen) == 1 and "boom" in seen[0]

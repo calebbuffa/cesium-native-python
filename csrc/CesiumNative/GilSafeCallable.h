@@ -33,8 +33,9 @@ public:
     if (obj_.ptr() == nullptr) {
       return;
     }
-    if (!Py_IsInitialized()) {
-      // interpreter gone: leak the reference rather than touch it
+    if (!Py_IsInitialized() || isFinalizing()) {
+      // interpreter gone or on its way out, when a worker thread can no longer
+      // take the GIL: leak the reference rather than touch it
       obj_.release();
       return;
     }
@@ -47,5 +48,13 @@ public:
   }
 
 private:
+  static bool isFinalizing() {
+#if PY_VERSION_HEX >= 0x030D0000
+    return Py_IsFinalizing() != 0;
+#else
+    return _Py_IsFinalizing() != 0;
+#endif
+  }
+
   py::object obj_;
 };
